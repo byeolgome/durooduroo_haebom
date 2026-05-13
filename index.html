@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>해봄 — 편의점 훈련</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   RESET & TOKENS
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --g:    #2ECC8C; --gd: #1BA870; --gl: #E8FAF2;
+  --sky:  #5BB8F5; --skd:#2E9ED6; --skl:#EAF6FF;
+  --amb:  #FFB830; --amd:#E09500;
+  --red:  #FF5C5C; --rdl:#FFF0F0;
+  --bg:   #F6FAF8; --wh: #FFFFFF;
+  --txt:  #1A2B22; --mut:#6B8C7A; --bor:#D4E8DC;
+  --rLg:20px; --rMd:12px; --rSm:8px;
+  --shCard:0 4px 20px rgba(0,0,0,.08);
+  --shBtn: 0 4px 12px rgba(46,204,140,.35);
+  --font:'Noto Sans KR',sans-serif;
+  --tr:0.25s cubic-bezier(.4,0,.2,1);
+}
+body.low-stim { filter:saturate(.55); }
+body.low-stim * { animation-duration:.01ms!important; transition-duration:.1s!important; }
+html,body { height:100%; font-family:var(--font); background:var(--bg); color:var(--txt); overflow:hidden; -webkit-tap-highlight-color:transparent; }
+
+/* ═══ SCREEN SYSTEM ═══ */
+.screen {
+  position:fixed; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; padding:24px;
+  opacity:0; pointer-events:none; transform:translateY(20px);
+  transition:opacity var(--tr),transform var(--tr); overflow-y:auto;
+}
+.screen.active { opacity:1; pointer-events:all; transform:translateY(0); }
+
+/* ═══ BUTTONS ═══ */
+.btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:16px 32px; border-radius:50px; border:none; cursor:pointer;
+  font-family:var(--font); font-size:18px; font-weight:700;
+  transition:var(--tr); text-align:center; min-height:56px;
+  -webkit-user-select:none; user-select:none;
+}
+.btn-primary  { background:var(--g);  color:#fff; box-shadow:var(--shBtn); }
+.btn-primary:hover  { background:var(--gd); transform:translateY(-2px); }
+.btn-primary:active { transform:scale(.96); }
+.btn-secondary { background:var(--wh); color:var(--gd); border:2px solid var(--g); box-shadow:var(--shCard); }
+.btn-secondary:hover  { background:var(--gl); }
+.btn-secondary:active { transform:scale(.96); }
+.btn-danger { background:var(--rdl); color:var(--red); border:2px solid var(--red); }
+.btn-danger:hover { background:var(--red); color:#fff; }
+.btn-ghost { background:transparent; color:var(--mut); border:2px solid var(--bor); }
+.btn-ghost:hover { background:var(--bg); }
+.btn-big  { padding:20px 40px; font-size:22px; min-height:68px; }
+.btn-full { width:100%; }
+.card { background:var(--wh); border-radius:var(--rLg); box-shadow:var(--shCard); padding:28px; border:1.5px solid var(--bor); }
+.badge { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:50px; font-size:13px; font-weight:700; }
+.badge-green { background:var(--gl); color:var(--gd); }
+.badge-sky   { background:var(--skl); color:var(--skd); }
+.badge-red   { background:var(--rdl); color:var(--red); }
+
+/* ═══ TOP BAR ═══ */
+.topbar {
+  position:fixed; top:0; left:0; right:0; z-index:100; height:60px;
+  background:var(--wh); border-bottom:1.5px solid var(--bor);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 16px; box-shadow:0 2px 8px rgba(0,0,0,.05);
+}
+.topbar-title { font-size:18px; font-weight:700; color:var(--gd); }
+.topbar-controls { display:flex; gap:6px; align-items:center; }
+
+/* ── SINGLE CLEAN TOGGLE BUTTON (fix #3) ── */
+.voice-toggle-btn {
+  display:flex; align-items:center; gap:6px;
+  padding:8px 14px; border-radius:50px; border:2px solid var(--bor);
+  background:var(--wh); cursor:pointer; font-family:var(--font);
+  font-size:13px; font-weight:700; color:var(--mut); transition:var(--tr);
+}
+.voice-toggle-btn.on  { background:var(--skl); border-color:var(--sky); color:var(--skd); }
+.voice-toggle-btn.off { background:var(--rdl); border-color:var(--red); color:var(--red); }
+.lowstim-btn {
+  display:flex; align-items:center; gap:6px;
+  padding:8px 14px; border-radius:50px; border:2px solid var(--bor);
+  background:var(--wh); cursor:pointer; font-family:var(--font);
+  font-size:13px; font-weight:700; color:var(--mut); transition:var(--tr);
+}
+.lowstim-btn.on { background:var(--gl); border-color:var(--g); color:var(--gd); }
+
+/* ═══ GOAL BAR ═══ */
+.goalbar {
+  position:fixed; top:60px; left:0; right:0; z-index:90;
+  background:var(--gl); border-bottom:1.5px solid var(--bor);
+  padding:10px 20px; display:none; align-items:center; gap:12px;
+}
+.goalbar.show { display:flex; }
+.goalbar-text { font-size:14px; font-weight:700; color:var(--gd); flex:1; }
+.hint-dot { width:10px; height:10px; border-radius:50%; background:var(--g); transition:var(--tr); }
+.hint-dot.used { background:var(--bor); }
+
+/* ═══ SCREEN 1: LOGIN ═══ */
+#screen-login { background:linear-gradient(160deg,#E8FAF2 0%,#EAF6FF 100%); }
+.login-logo  { font-size:64px; margin-bottom:8px; animation:float 3s ease-in-out infinite; }
+.login-title { font-size:42px; font-weight:900; color:var(--gd); letter-spacing:-1px; margin-bottom:4px; }
+.login-sub   { font-size:16px; color:var(--mut); margin-bottom:40px; }
+.login-card  { width:100%; max-width:400px; }
+.login-form  { display:flex; flex-direction:column; gap:14px; }
+.input-wrap  { display:flex; flex-direction:column; gap:6px; }
+.input-wrap label { font-size:13px; font-weight:700; color:var(--mut); }
+.input-field {
+  padding:14px 18px; border-radius:var(--rMd); border:2px solid var(--bor);
+  font-size:17px; font-family:var(--font); background:var(--bg); color:var(--txt);
+  transition:var(--tr); outline:none;
+}
+.input-field:focus { border-color:var(--g); background:var(--wh); }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+
+/* ═══ SCREEN 2: CHILD SELECT ═══ */
+#screen-child { padding-top:80px; gap:0; justify-content:flex-start; padding-bottom:24px; }
+.child-select-wrap { width:100%; max-width:440px; display:flex; flex-direction:column; gap:16px; padding-top:24px; }
+.screen-heading { font-size:22px; font-weight:900; color:var(--txt); text-align:center; }
+.screen-sub     { font-size:15px; color:var(--mut); text-align:center; }
+.child-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.child-card {
+  background:var(--wh); border-radius:var(--rLg); border:2.5px solid var(--bor);
+  padding:18px 12px; display:flex; flex-direction:column; align-items:center; gap:6px;
+  cursor:pointer; transition:var(--tr); position:relative;
+}
+.child-card:hover,.child-card.selected { border-color:var(--g); background:var(--gl); transform:translateY(-3px); box-shadow:var(--shBtn); }
+.child-avatar { font-size:38px; }
+.child-name   { font-size:16px; font-weight:700; }
+.child-level  { font-size:12px; color:var(--mut); }
+.child-diff-badge {
+  position:absolute; top:10px; right:10px; font-size:10px; font-weight:700;
+  padding:3px 8px; border-radius:50px; background:var(--bg); color:var(--mut); border:1px solid var(--bor);
+}
+/* Edit button on child card */
+.child-edit-btn {
+  position:absolute; bottom:8px; right:8px;
+  width:26px; height:26px; border-radius:50%; background:var(--bg);
+  border:1.5px solid var(--bor); display:flex; align-items:center; justify-content:center;
+  font-size:13px; cursor:pointer; transition:var(--tr); z-index:2;
+}
+.child-edit-btn:hover { background:var(--skl); border-color:var(--sky); }
+
+/* ═══ SCREEN 2b: CHILD EDIT ═══  (fix #2) */
+#screen-edit { gap:0; justify-content:flex-start; padding-top:80px; padding-bottom:24px; }
+.edit-wrap { width:100%; max-width:420px; display:flex; flex-direction:column; gap:16px; padding-top:20px; }
+.edit-avatar-row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+.avatar-option {
+  width:56px; height:56px; border-radius:50%; border:3px solid var(--bor);
+  display:flex; align-items:center; justify-content:center; font-size:28px;
+  cursor:pointer; transition:var(--tr); background:var(--wh);
+}
+.avatar-option:hover,.avatar-option.selected { border-color:var(--g); background:var(--gl); transform:scale(1.1); }
+.edit-section-label { font-size:13px; font-weight:700; color:var(--mut); margin-bottom:4px; }
+.diff-row { display:flex; gap:8px; }
+.diff-btn {
+  flex:1; padding:10px 6px; border-radius:var(--rSm); border:2.5px solid var(--bor);
+  background:var(--wh); font-family:var(--font); font-size:13px; font-weight:700;
+  cursor:pointer; transition:var(--tr); color:var(--mut);
+}
+.diff-btn.active-easy   { border-color:var(--g);  color:var(--gd); background:var(--gl); }
+.diff-btn.active-normal { border-color:var(--sky); color:var(--skd); background:var(--skl); }
+.diff-btn.active-hard   { border-color:var(--red); color:var(--red); background:var(--rdl); }
+.edit-note { font-size:12px; color:var(--mut); background:var(--bg); padding:10px 14px; border-radius:var(--rSm); border:1px solid var(--bor); }
+
+/* ═══ SCREEN 3: DIFFICULTY (fix #4) ═══ */
+#screen-difficulty { gap:20px; }
+.diff-select-wrap { width:100%; max-width:420px; display:flex; flex-direction:column; gap:14px; }
+.diff-card {
+  background:var(--wh); border-radius:var(--rLg); border:2.5px solid var(--bor);
+  padding:20px 22px; cursor:pointer; transition:var(--tr); display:flex; align-items:center; gap:16px;
+}
+.diff-card:hover { border-color:var(--g); transform:translateY(-2px); box-shadow:var(--shCard); }
+.diff-card.sel-easy   { border-color:var(--g);  background:var(--gl); }
+.diff-card.sel-normal { border-color:var(--sky); background:var(--skl); }
+.diff-card.sel-hard   { border-color:var(--red); background:var(--rdl); }
+.diff-card-icon { font-size:36px; flex-shrink:0; }
+.diff-card-info { flex:1; }
+.diff-card-title { font-size:18px; font-weight:900; margin-bottom:3px; }
+.diff-card-desc  { font-size:13px; color:var(--mut); line-height:1.5; }
+.diff-card.sel-easy   .diff-card-title { color:var(--gd); }
+.diff-card.sel-normal .diff-card-title { color:var(--skd); }
+.diff-card.sel-hard   .diff-card-title { color:var(--red); }
+
+/* ═══ SCREEN 4: MISSION INTRO ═══ */
+#screen-mission { gap:20px; }
+.mission-card { width:100%; max-width:400px; text-align:center; }
+.mission-icon  { font-size:80px; margin-bottom:12px; animation:bounce 1s ease infinite; }
+.mission-title { font-size:22px; font-weight:900; color:var(--gd); margin-bottom:8px; }
+.mission-target {
+  background:var(--gl); border-radius:var(--rMd); padding:16px;
+  display:flex; align-items:center; gap:14px; border:2px solid var(--g); margin-bottom:16px;
+}
+.mission-target-icon { font-size:36px; }
+.mission-target-text strong { font-size:18px; font-weight:900; color:var(--gd); display:block; }
+.mission-target-text span   { font-size:14px; color:var(--mut); }
+.mission-desc { font-size:17px; color:var(--mut); line-height:1.6; margin-bottom:16px; }
+.repeat-btn { background:none; border:none; cursor:pointer; font-size:22px; padding:8px; border-radius:50%; transition:var(--tr); }
+.repeat-btn:hover { background:var(--gl); }
+@keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+
+/* ═══ SCREEN 5: STORE ═══ */
+#screen-store { padding:0; align-items:stretch; justify-content:flex-start; background:#F0F7F4; }
+.store-wrapper {
+  flex:1; display:flex; flex-direction:column;
+  padding:114px 12px 100px; width:100%; max-width:600px; margin:0 auto; overflow-y:auto;
+}
+
+/* ✨ 수정된 부분: flex-shrink 속성 추가 ✨ */
+.store-env { background:var(--wh); border-radius:var(--rLg); border:2px solid var(--bor); overflow:hidden; margin-bottom:12px; flex-shrink: 0; }
+
+.store-ceiling { height:28px; background:#2E4A38; display:flex; align-items:center; padding:0 16px; gap:12px; }
+.store-light { width:40px; height:8px; background:#FFF9C4; border-radius:4px; box-shadow:0 0 8px #FFF9C4; }
+.store-floor-label { color:rgba(255,255,255,.6); font-size:11px; font-weight:700; margin-left:auto; }
+.shelves-area { padding:12px 10px 8px; display:flex; flex-direction:column; gap:10px; }
+.shelf-row { display:flex; gap:8px; }
+.shelf { flex:1; background:#F8F4EE; border-radius:var(--rSm); border:2px solid #D9CDB8; padding:8px 6px 4px; display:flex; flex-direction:column; gap:4px; }
+.shelf-label { font-size:10px; font-weight:700; color:#8B7355; text-align:center; }
+.shelf-products { display:flex; gap:4px; justify-content:center; flex-wrap:wrap; }
+.shelf-board { height:6px; background:#C4B49A; border-radius:2px; margin-top:4px; }
+.product {
+  width:52px; height:62px; border-radius:6px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:2px; cursor:pointer; transition:var(--tr);
+  border:2px solid transparent; position:relative; flex-shrink:0; padding:4px;
+}
+.product:hover { transform:translateY(-4px) scale(1.05); }
+.product:active { transform:scale(.94); }
+.product .p-emoji { font-size:22px; }
+.product .p-name  { font-size:9px; line-height:1.2; color:rgba(255,255,255,.9); font-weight:700; text-align:center; }
+.p-blue   { background:#5BB8F5; }
+.p-red    { background:#FF7B7B; }
+.p-green  { background:#2ECC8C; }
+.p-yellow { background:#FFD93D; color:#5A4500; }
+.p-orange { background:#FF9B50; }
+.p-purple { background:#A78BFA; }
+.p-white  { background:#E8EDF2; color:var(--txt); border-color:#CBD5E1!important; }
+
+/* FRIDGE — fix #1: milk now visible */
+.fridge-section { background:#EBF4F8; border-top:2px solid #CBD5E1; padding:10px 10px 14px; }
+.fridge-label { font-size:11px; font-weight:700; color:#5B8FAB; text-align:center; margin-bottom:10px; display:flex; align-items:center; justify-content:center; gap:6px; }
+
+/* ✨ 수정된 부분: flex-wrap 속성 추가 ✨ */
+.fridge-row { display:flex; gap:8px; justify-content:center; flex-wrap: wrap; }
+
+.fridge-door {
+  width:68px; border-radius:8px; border:2.5px solid #93C5D9;
+  background:rgba(255,255,255,.85); cursor:pointer; transition:var(--tr);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; padding:10px 4px 8px; flex-shrink:0;
+}
+.fridge-door:hover { background:var(--wh); transform:translateY(-4px); box-shadow:var(--shCard); }
+.fridge-door:active { transform:scale(.94); }
+.fridge-door .fd-emoji { font-size:30px; }
+.fridge-door .fd-name  { font-size:9px; font-weight:700; color:#2E6B8C; line-height:1.3; text-align:center; }
+.fridge-door .fd-price { font-size:9px; color:#5B8FAB; font-weight:700; }
+.fridge-door.target-item { border-color:var(--g); animation:shimmer 1.4s ease-in-out infinite; }
+@keyframes shimmer {
+  0%,100%{ box-shadow:0 0 0 0 rgba(46,204,140,.5); }
+  50%    { box-shadow:0 0 0 8px rgba(46,204,140,0); }
+}
+
+.store-floor { height:32px; background:#D4E8DC; display:flex; align-items:center; padding:0 12px; gap:8px; }
+.path-arrow { font-size:18px; animation:walkArrow .8s ease-in-out infinite alternate; }
+.path-arrow.hide { display:none; }
+@keyframes walkArrow { from{transform:translateX(0)} to{transform:translateX(8px)} }
+.floor-text { font-size:12px; color:#4A7060; font-weight:700; }
+
+.counter-area {
+  background:#FFF8F0; border-radius:var(--rLg); border:2px solid #F0D9C0;
+  padding:14px 12px; margin-bottom:12px; cursor:pointer; transition:var(--tr);
+}
+.counter-area:hover { border-color:var(--amb); transform:translateY(-2px); }
+.counter-header { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.counter-icon  { font-size:28px; }
+.counter-title { font-size:16px; font-weight:700; color:#8B5E3C; }
+.counter-sub   { font-size:12px; color:#B5855A; }
+.counter-status { display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:var(--rSm); background:#FEF3E2; font-size:13px; color:#8B5E3C; }
+.counter-status.ready { background:var(--gl); color:var(--gd); }
+.cart-bar { background:var(--wh); border-radius:var(--rLg); border:2px solid var(--bor); padding:12px 16px; display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.cart-icon { font-size:26px; }
+.cart-content { flex:1; }
+.cart-title { font-size:14px; font-weight:700; }
+.cart-items  { font-size:13px; color:var(--mut); min-height:20px; }
+.cart-empty  { color:#CBD5E1; font-style:italic; }
+.store-controls { display:flex; gap:8px; }
+.btn-hint { background:#FFF8E8; border:2px solid var(--amb); color:var(--amd); padding:12px 16px; border-radius:var(--rMd); font-size:14px; font-weight:700; cursor:pointer; transition:var(--tr); display:flex; align-items:center; gap:6px; font-family:var(--font); }
+.btn-hint:hover  { background:var(--amb); color:#fff; }
+.btn-hint:active { transform:scale(.95); }
+
+/* ═══ SCREEN 6: DIALOGUE ═══ */
+#screen-dialogue { background:linear-gradient(180deg,#EDF6FF 0%,#F6FAF8 100%); padding-top:80px; gap:0; justify-content:flex-start; }
+.dialogue-wrapper { width:100%; max-width:420px; padding:14px 0; display:flex; flex-direction:column; gap:14px; }
+.clerk-section { display:flex; gap:14px; align-items:flex-start; }
+.clerk-avatar { width:60px; height:60px; border-radius:50%; background:var(--wh); border:3px solid var(--sky); display:flex; align-items:center; justify-content:center; font-size:28px; flex-shrink:0; box-shadow:var(--shCard); }
+.clerk-name { font-size:13px; font-weight:700; color:var(--skd); margin-bottom:6px; }
+.clerk-bubble { background:var(--skl); border:2px solid var(--sky); border-radius:0 16px 16px 16px; padding:14px 18px; }
+.clerk-text   { font-size:17px; line-height:1.65; color:var(--txt); font-weight:500; }
+.situation-badge { display:inline-block; background:var(--rdl); color:var(--red); font-size:12px; font-weight:700; padding:3px 10px; border-radius:50px; margin-bottom:6px; }
+.response-label { font-size:13px; font-weight:700; color:var(--mut); }
+.choice-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.choice-btn { background:var(--wh); border:2.5px solid var(--bor); border-radius:var(--rMd); padding:14px 10px; font-family:var(--font); font-size:16px; font-weight:700; color:var(--txt); cursor:pointer; transition:var(--tr); text-align:center; min-height:54px; }
+.choice-btn:hover  { border-color:var(--g); background:var(--gl); color:var(--gd); transform:translateY(-2px); }
+.choice-btn:active { transform:scale(.95); }
+.voice-section { display:flex; flex-direction:column; align-items:center; gap:10px; }
+.voice-btn { width:80px; height:80px; border-radius:50%; border:none; cursor:pointer; background:var(--sky); color:#fff; font-size:32px; transition:var(--tr); box-shadow:0 4px 16px rgba(91,184,245,.4); display:flex; align-items:center; justify-content:center; }
+.voice-btn.recording { background:var(--red); animation:pulseMic 1s ease-in-out infinite; }
+.voice-result { font-size:15px; color:var(--txt); min-height:24px; text-align:center; padding:8px 16px; background:var(--wh); border-radius:var(--rSm); border:1px solid var(--bor); width:100%; }
+@keyframes pulseMic { 0%,100%{box-shadow:0 0 0 0 rgba(255,92,92,.5)} 50%{box-shadow:0 0 0 16px rgba(255,92,92,0)} }
+
+/* ═══ SCREEN 7: PAYMENT ═══ */
+#screen-payment { gap:20px; }
+.payment-card { width:100%; max-width:400px; }
+.payment-item-row { display:flex; align-items:center; gap:14px; padding:16px; background:var(--bg); border-radius:var(--rMd); margin-bottom:14px; }
+.payment-item-icon  { font-size:40px; }
+.payment-item-name  { font-size:17px; font-weight:700; }
+.payment-item-price { font-size:22px; font-weight:900; color:var(--gd); }
+.payment-divider { height:1px; background:var(--bor); margin:14px 0; }
+.payment-total { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.payment-total-label { font-size:16px; font-weight:700; color:var(--mut); }
+.payment-total-price { font-size:28px; font-weight:900; }
+.card-visual {
+  width:100%; height:120px; border-radius:16px;
+  background:linear-gradient(135deg,#1A3A5C 0%,#2E6B8C 100%);
+  margin-bottom:16px; display:flex; align-items:center; justify-content:center;
+  position:relative; overflow:hidden; transition:var(--tr);
+}
+.card-visual.tapping { animation:cardTap .6s ease-in-out; }
+@keyframes cardTap { 0%{transform:rotate(0)scale(1)} 30%{transform:rotate(-8deg)scale(.95)} 60%{transform:rotate(5deg)scale(1.02)} 100%{transform:rotate(0)scale(1)} }
+.card-chip   { font-size:40px; }
+.card-stripe { position:absolute; top:0; left:0; right:0; height:36px; background:rgba(0,0,0,.3); }
+.card-number { position:absolute; bottom:14px; left:20px; font-size:13px; color:rgba(255,255,255,.7); font-weight:700; letter-spacing:3px; }
+.card-brand  { position:absolute; bottom:12px; right:16px; font-size:20px; }
+.terminal { background:#1A2B22; border-radius:var(--rMd); padding:16px; text-align:center; margin-bottom:16px; }
+.terminal-text { color:#2ECC8C; font-size:16px; font-weight:700; min-height:24px; }
+.terminal-dots { color:rgba(46,204,140,.5); font-size:20px; letter-spacing:6px; }
+
+/* ═══ SCREEN 8: RESULT ═══ */
+#screen-result { gap:18px; padding-top:80px; }
+.result-emoji { font-size:72px; animation:pop .5s cubic-bezier(.36,.07,.19,.97); }
+.result-title { font-size:28px; font-weight:900; color:var(--gd); margin-top:4px; }
+.result-voice { font-size:17px; color:var(--txt); margin-top:2px; }
+.stats-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; width:100%; max-width:400px; }
+.stat-card { background:var(--wh); border-radius:var(--rMd); border:2px solid var(--bor); padding:14px 10px; text-align:center; }
+.stat-icon  { font-size:22px; margin-bottom:4px; }
+.stat-val   { font-size:22px; font-weight:900; }
+.stat-label { font-size:11px; color:var(--mut); font-weight:700; margin-top:2px; }
+.reward-row { display:flex; gap:12px; justify-content:center; }
+.reward-sticker { width:66px; height:66px; border-radius:50%; border:3px solid var(--g); background:var(--gl); display:flex; align-items:center; justify-content:center; font-size:30px; animation:popIn .4s ease both; }
+.reward-sticker:nth-child(2){animation-delay:.1s} .reward-sticker:nth-child(3){animation-delay:.2s}
+.report-card { width:100%; max-width:400px; }
+.report-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--bor); font-size:14px; }
+.report-row:last-child { border-bottom:none; }
+.report-key { color:var(--mut); font-weight:500; }
+.report-val { font-weight:700; }
+.report-val.good { color:var(--gd); }
+.result-actions { display:flex; flex-direction:column; gap:10px; width:100%; max-width:400px; }
+@keyframes pop    { 0%{transform:scale(0)} 80%{transform:scale(1.15)} 100%{transform:scale(1)} }
+@keyframes popIn  { from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1} }
+
+/* ═══ MODAL ═══ */
+.modal-overlay { position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; padding:20px; }
+.modal-overlay.show { display:flex; }
+.modal-box { background:var(--wh); border-radius:var(--rLg); padding:28px 24px; width:100%; max-width:380px; text-align:center; animation:modalIn .3s ease; }
+@keyframes modalIn { from{transform:scale(.85);opacity:0} to{transform:scale(1);opacity:1} }
+.modal-icon  { font-size:52px; margin-bottom:8px; }
+.modal-title { font-size:22px; font-weight:900; margin-bottom:8px; }
+.modal-desc  { font-size:16px; color:var(--mut); line-height:1.6; margin-bottom:20px; }
+.modal-actions { display:flex; flex-direction:column; gap:10px; }
+
+/* ═══ TOAST ═══ */
+.toast { position:fixed; bottom:30px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--txt); color:#fff; padding:12px 24px; border-radius:50px; font-size:15px; font-weight:700; z-index:300; transition:var(--tr); white-space:nowrap; pointer-events:none; }
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+/* ═══ CONFETTI ═══ */
+.confetti-wrap { position:fixed; inset:0; pointer-events:none; z-index:250; overflow:hidden; }
+.confetti-piece { position:absolute; width:10px; height:10px; border-radius:2px; animation:confettiFall 2s ease-in both; }
+@keyframes confettiFall { from{transform:translateY(-20px) rotate(0deg);opacity:1} to{transform:translateY(110vh) rotate(720deg);opacity:0} }
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-thumb { background:var(--bor); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<!-- ═══ TOP BAR ═══ -->
+<header class="topbar" id="topbar" style="display:none">
+  <div class="topbar-title">🌱 해봄</div>
+  <div class="topbar-controls">
+    <!-- fix #3: 2개 토글 → 명확한 버튼 2개로 교체 -->
+    <button class="lowstim-btn on" id="lowstimBtn" onclick="toggleLowStim()">🌿 저자극</button>
+    <button class="voice-toggle-btn on" id="voiceBtn2" onclick="toggleVoice()">🔊 음성 ON</button>
+  </div>
+</header>
+
+<!-- ═══ GOAL BAR ═══ -->
+<div class="goalbar" id="goalbar">
+  <span style="font-size:18px">🎯</span>
+  <span class="goalbar-text" id="goalText">서울우유 1개를 카드로 계산해요!</span>
+  <div style="display:flex;gap:4px" id="hintDots"></div>
+</div>
+
+<!-- ════════════════════════════════════════
+     SCREEN 1: LOGIN
+════════════════════════════════════════ -->
+<section class="screen active" id="screen-login">
+  <div class="login-logo">🌱</div>
+  <div class="login-title">해봄</div>
+  <div class="login-sub">발달장애아동 사회성 훈련 플랫폼</div>
+  <div class="card login-card">
+    <div class="login-form">
+      <div class="input-wrap">
+        <label>보호자 아이디</label>
+        <input class="input-field" type="text"     id="loginId" value="guardian01" placeholder="아이디">
+      </div>
+      <div class="input-wrap">
+        <label>비밀번호</label>
+        <input class="input-field" type="password" id="loginPw" value="1234"        placeholder="비밀번호">
+      </div>
+      <button class="btn btn-primary btn-full btn-big" onclick="goToChildSelect()">로그인</button>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 2: CHILD SELECT
+════════════════════════════════════════ -->
+<section class="screen" id="screen-child">
+  <div class="child-select-wrap">
+    <div class="screen-heading">누구와 함께 할까요?</div>
+    <div class="screen-sub">아이를 선택하세요 👇  ✏️ 버튼으로 정보 수정 가능</div>
+    <div class="child-grid" id="childGrid"></div>
+    <button class="btn btn-primary btn-full btn-big" id="startBtn" disabled style="opacity:.4" onclick="goToDifficulty()">
+      다음 — 난이도 선택 →
+    </button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 2b: CHILD EDIT  (fix #2)
+════════════════════════════════════════ -->
+<section class="screen" id="screen-edit">
+  <div class="edit-wrap">
+    <div class="screen-heading">아이 정보 수정</div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:16px">
+      <!-- Avatar -->
+      <div>
+        <div class="edit-section-label">아바타</div>
+        <div class="edit-avatar-row" id="editAvatarRow">
+          <div class="avatar-option selected" data-av="👦" onclick="selectEditAvatar(this,'👦')">👦</div>
+          <div class="avatar-option"          data-av="👧" onclick="selectEditAvatar(this,'👧')">👧</div>
+          <div class="avatar-option"          data-av="🧒" onclick="selectEditAvatar(this,'🧒')">🧒</div>
+          <div class="avatar-option"          data-av="👶" onclick="selectEditAvatar(this,'👶')">👶</div>
+          <div class="avatar-option"          data-av="🐣" onclick="selectEditAvatar(this,'🐣')">🐣</div>
+        </div>
+      </div>
+
+      <!-- Name -->
+      <div>
+        <div class="edit-section-label">이름</div>
+        <input class="input-field" id="editName" placeholder="이름 입력" style="width:100%">
+      </div>
+
+      <!-- Difficulty (fix #4 — editable per child from edit page too) -->
+      <div>
+        <div class="edit-section-label">기본 난이도</div>
+        <div class="diff-row">
+          <button class="diff-btn active-easy"   id="ed-easy"   onclick="setEditDiff('easy')">🟢 EASY</button>
+          <button class="diff-btn"               id="ed-normal" onclick="setEditDiff('normal')">🔵 NORMAL</button>
+          <button class="diff-btn"               id="ed-hard"   onclick="setEditDiff('hard')">🔴 HARD</button>
+        </div>
+      </div>
+
+      <!-- Note -->
+      <div class="edit-note">기본 난이도는 저장되며, 훈련 시작 시 매번 다시 선택할 수 있어요.</div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-primary" style="flex:1" onclick="saveChildEdit()">저장</button>
+        <button class="btn btn-ghost"   style="flex:1" onclick="goToChildSelect()">취소</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 3: DIFFICULTY SELECT  (fix #4)
+     아이 선택 → 여기서 난이도 선택
+════════════════════════════════════════ -->
+<section class="screen" id="screen-difficulty">
+  <div style="text-align:center">
+    <div id="diffChildInfo" style="font-size:32px;margin-bottom:6px">👦</div>
+    <div class="screen-heading"><span id="diffChildName">민준</span>의 난이도 선택</div>
+    <div class="screen-sub" style="margin-bottom:20px">오늘은 어떻게 연습할까요?</div>
+  </div>
+  <div class="diff-select-wrap">
+    <div class="diff-card sel-easy" id="dc-easy" onclick="selectDiff('easy')">
+      <div class="diff-card-icon">🌱</div>
+      <div class="diff-card-info">
+        <div class="diff-card-title">EASY — 쉬움</div>
+        <div class="diff-card-desc">힌트 3회 · 길 표시 항상 ON<br>선택지 버튼으로 대화</div>
+      </div>
+    </div>
+    <div class="diff-card" id="dc-normal" onclick="selectDiff('normal')">
+      <div class="diff-card-icon">🌿</div>
+      <div class="diff-card-info">
+        <div class="diff-card-title">NORMAL — 보통</div>
+        <div class="diff-card-desc">힌트 2회 · 돌발상황 일부 추가<br>선택지 버튼으로 대화</div>
+      </div>
+    </div>
+    <div class="diff-card" id="dc-hard" onclick="selectDiff('hard')">
+      <div class="diff-card-icon">🌳</div>
+      <div class="diff-card-info">
+        <div class="diff-card-title">HARD — 어려움</div>
+        <div class="diff-card-desc">힌트 1회 · 다양한 돌발상황<br>직접 음성으로 대화</div>
+      </div>
+    </div>
+    <button class="btn btn-ghost btn-full" onclick="goToChildSelect()">← 아이 다시 선택</button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 4: MISSION INTRO
+════════════════════════════════════════ -->
+<section class="screen" id="screen-mission">
+  <div class="mission-card card">
+    <div style="text-align:center">
+      <div class="mission-icon">🛒</div>
+      <div class="mission-title">오늘의 미션</div>
+    </div>
+    <div class="mission-target">
+      <div class="mission-target-icon">🥛</div>
+      <div class="mission-target-text">
+        <strong>서울우유 1개</strong>
+        <span>카드로 계산하기</span>
+      </div>
+    </div>
+    <div class="mission-desc">편의점에서 서울우유를 찾아<br>점원에게 카드로 계산해봐요!</div>
+    <div style="display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:18px">
+      <span class="badge badge-green" id="diffBadge">🌱 EASY</span>
+      <button class="repeat-btn" onclick="speakMission()" title="다시 듣기">🔊</button>
+    </div>
+    <button class="btn btn-primary btn-full btn-big" onclick="goToStore()">출발! 🏃</button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 5: CONVENIENCE STORE
+════════════════════════════════════════ -->
+<section class="screen" id="screen-store">
+  <div class="store-wrapper">
+
+    <div class="store-env">
+      <div class="store-ceiling">
+        <div class="store-light"></div>
+        <div class="store-light"></div>
+        <div class="store-light"></div>
+        <span class="store-floor-label">🏪 편의점</span>
+      </div>
+
+      <!-- Shelves -->
+      <div class="shelves-area">
+        <div class="shelf-row">
+          <div class="shelf">
+            <div class="shelf-label">🍫 과자</div>
+            <div class="shelf-products">
+              <div class="product p-yellow" onclick="pickOther('초코파이','🍫')"><span class="p-emoji">🍫</span><span class="p-name">초코파이</span></div>
+              <div class="product p-orange" onclick="pickOther('새우깡','🍿')"><span class="p-emoji">🍿</span><span class="p-name">새우깡</span></div>
+              <div class="product p-red"    onclick="pickOther('홈런볼','🎳')"><span class="p-emoji">🎳</span><span class="p-name">홈런볼</span></div>
+            </div>
+            <div class="shelf-board"></div>
+          </div>
+          <div class="shelf">
+            <div class="shelf-label">🧃 음료</div>
+            <div class="shelf-products">
+              <div class="product p-blue"   onclick="pickOther('포카리','💧')"><span class="p-emoji">💧</span><span class="p-name">포카리</span></div>
+              <div class="product p-purple" onclick="pickOther('에이드','🟣')"><span class="p-emoji">🟣</span><span class="p-name">포도에이드</span></div>
+            </div>
+            <div class="shelf-board"></div>
+          </div>
+        </div>
+        <div class="shelf-row">
+          <div class="shelf" style="flex:2">
+            <div class="shelf-label">🍙 도시락</div>
+            <div class="shelf-products">
+              <div class="product p-white"  onclick="pickOther('삼각김밥','🍙')"><span class="p-emoji">🍙</span><span class="p-name">삼각김밥</span></div>
+              <div class="product p-white"  onclick="pickOther('샌드위치','🥪')"><span class="p-emoji">🥪</span><span class="p-name">샌드위치</span></div>
+              <div class="product p-green"  onclick="pickOther('컵라면','🍜')"><span class="p-emoji">🍜</span><span class="p-name">컵라면</span></div>
+            </div>
+            <div class="shelf-board"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fridge — fix #1: all 4 products visible with explicit height -->
+      <div class="fridge-section">
+        <div class="fridge-label">❄️ 냉장 코너</div>
+        <div class="fridge-row">
+          <div class="fridge-door target-item" id="milkDoor" onclick="pickMilk()">
+            <span class="fd-emoji">🥛</span>
+            <span class="fd-name">서울우유</span>
+            <span class="fd-price">2,500원</span>
+          </div>
+          <div class="fridge-door" onclick="pickOther('요구르트','🍶')">
+            <span class="fd-emoji">🍶</span>
+            <span class="fd-name">요구르트</span>
+            <span class="fd-price">500원</span>
+          </div>
+          <div class="fridge-door" onclick="pickOther('오렌지주스','🍊')">
+            <span class="fd-emoji">🍊</span>
+            <span class="fd-name">오렌지주스</span>
+            <span class="fd-price">2,200원</span>
+          </div>
+          <div class="fridge-door" onclick="pickOther('에너지드링크','⚡')">
+            <span class="fd-emoji">⚡</span>
+            <span class="fd-name">에너지드링크</span>
+            <span class="fd-price">2,000원</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floor -->
+      <div class="store-floor">
+        <span class="path-arrow" id="pathArrow">👉</span>
+        <span class="floor-text"  id="floorText">냉장 코너로 가보세요!</span>
+      </div>
+    </div>
+
+    <!-- Cart -->
+    <div class="cart-bar">
+      <span class="cart-icon">🛒</span>
+      <div class="cart-content">
+        <div class="cart-title">장바구니</div>
+        <div class="cart-items" id="cartItems"><span class="cart-empty">아직 비어있어요</span></div>
+      </div>
+      <span id="cartBadge" style="display:none" class="badge badge-green"></span>
+    </div>
+
+    <!-- Counter -->
+    <div class="counter-area" onclick="goToCounter()">
+      <div class="counter-header">
+        <span class="counter-icon">🏪</span>
+        <div><div class="counter-title">계산대</div><div class="counter-sub">상품을 담은 후 이동해요</div></div>
+      </div>
+      <div class="counter-status" id="counterStatus">🔒 서울우유를 먼저 담아주세요</div>
+    </div>
+
+    <!-- Controls -->
+    <div class="store-controls">
+      <button class="btn-hint" onclick="useHint()">💡 힌트</button>
+      <button class="btn-hint" onclick="speakGoal()" style="font-size:20px">🔊</button>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 6: DIALOGUE
+════════════════════════════════════════ -->
+<section class="screen" id="screen-dialogue">
+  <div class="dialogue-wrapper">
+    <div class="clerk-section">
+      <div class="clerk-avatar">🧑‍💼</div>
+      <div style="flex:1">
+        <div class="clerk-name">편의점 점원</div>
+        <div class="clerk-bubble">
+          <div id="situationBadge" class="situation-badge" style="display:none">⚠️ 돌발상황!</div>
+          <div class="clerk-text" id="clerkText">안녕하세요! 어서오세요 😊</div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:center">
+      <button class="repeat-btn" onclick="speakClerk()">🔊 다시 듣기</button>
+    </div>
+    <div class="response-section" id="responseSection" style="display:flex;flex-direction:column;gap:10px">
+      <div class="response-label" id="responseLabel">어떻게 대답할까요?</div>
+      <div class="choice-grid" id="choiceGrid"></div>
+    </div>
+    <div class="voice-section" id="voiceSection" style="display:none">
+      <div class="voice-result" id="voiceResult">말한 내용이 여기에 표시돼요</div>
+      <button class="voice-btn" id="voiceRecBtn" onclick="toggleVoiceInput()">🎤</button>
+      <div style="font-size:13px;color:var(--mut)">버튼을 누르고 말해보세요</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 7: PAYMENT
+════════════════════════════════════════ -->
+<section class="screen" id="screen-payment">
+  <div style="font-size:22px;font-weight:900;text-align:center">💳 카드 결제</div>
+  <div class="card payment-card">
+    <div class="payment-item-row">
+      <div class="payment-item-icon">🥛</div>
+      <div>
+        <div class="payment-item-name">서울우유</div>
+        <div class="payment-item-price">2,500원</div>
+      </div>
+    </div>
+    <div class="payment-divider"></div>
+    <div class="payment-total">
+      <span class="payment-total-label">합계</span>
+      <span class="payment-total-price">2,500원</span>
+    </div>
+    <div class="card-visual" id="cardVisual">
+      <div class="card-stripe"></div>
+      <div class="card-chip">💳</div>
+      <div class="card-number">**** **** **** 1234</div>
+      <div class="card-brand">🏦</div>
+    </div>
+    <div class="terminal">
+      <div class="terminal-dots" id="terminalDots">• • •</div>
+      <div class="terminal-text" id="terminalText">카드를 단말기에 대주세요</div>
+    </div>
+    <button class="btn btn-primary btn-full btn-big" id="payBtn" onclick="processPayment()">💳 카드 대기</button>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════
+     SCREEN 8: RESULT
+════════════════════════════════════════ -->
+<section class="screen" id="screen-result">
+  <div style="text-align:center">
+    <div class="result-emoji">🎉</div>
+    <div class="result-title">미션 완료!</div>
+    <div class="result-voice" id="resultVoice">"혼자 계산했어요!"</div>
+  </div>
+  <div class="reward-row">
+    <div class="reward-sticker">⭐</div>
+    <div class="reward-sticker">🏅</div>
+    <div class="reward-sticker">🎊</div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-icon">⏱️</div><div class="stat-val" id="statTime">-</div><div class="stat-label">소요 시간</div></div>
+    <div class="stat-card"><div class="stat-icon">💡</div><div class="stat-val" id="statHints">-</div><div class="stat-label">힌트 사용</div></div>
+    <div class="stat-card"><div class="stat-icon">💬</div><div class="stat-val" id="statTalk">-</div><div class="stat-label">대화 성공</div></div>
+  </div>
+  <div class="card report-card">
+    <div class="report-row"><span class="report-key">상품 탐색</span><span class="report-val good">✅ 성공</span></div>
+    <div class="report-row"><span class="report-key">계산대 이동</span><span class="report-val good">✅ 성공</span></div>
+    <div class="report-row"><span class="report-key">점원 대화</span><span class="report-val good" id="rp3">✅ 성공</span></div>
+    <div class="report-row"><span class="report-key">카드 결제</span><span class="report-val good">✅ 성공</span></div>
+  </div>
+  <div class="result-actions">
+    <button class="btn btn-primary btn-full btn-big" onclick="restartMission()">🔄 다시 해볼까요?</button>
+    <button class="btn btn-secondary btn-full"       onclick="goToChildSelect()">🏠 처음으로</button>
+  </div>
+</section>
+
+<!-- ═══ MODALS ═══ -->
+<div class="modal-overlay" id="hintModal">
+  <div class="modal-box">
+    <div class="modal-icon">💡</div>
+    <div class="modal-title" id="hintTitle">힌트</div>
+    <div class="modal-desc"  id="hintDesc"></div>
+    <div class="modal-actions"><button class="btn btn-primary btn-full" onclick="closeModal('hintModal')">알겠어요! 👍</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="surpriseModal">
+  <div class="modal-box">
+    <div class="modal-icon" id="surpriseIcon">😮</div>
+    <div class="modal-title" id="surpriseTitle">돌발상황!</div>
+    <div class="modal-desc"  id="surpriseDesc"></div>
+    <div class="modal-actions" id="surpriseActions"></div>
+  </div>
+</div>
+
+<div class="toast"        id="toast"></div>
+<div class="confetti-wrap" id="confettiWrap"></div>
+
+<script>
+/* ═══════════════════════════════════════════
+   CHILD DATA — stored in localStorage
+═══════════════════════════════════════════ */
+const DEFAULT_CHILDREN = [
+  { id:1, name:'민준', avatar:'👦', diff:'easy',   stars:'⭐⭐⭐' },
+  { id:2, name:'서아', avatar:'👧', diff:'normal', stars:'⭐⭐'   },
+  { id:3, name:'지호', avatar:'👦', diff:'easy',   stars:'⭐'     },
+  { id:4, name:'하은', avatar:'👧', diff:'hard',   stars:'⭐⭐⭐⭐'},
+];
+
+function loadChildren() {
+  const saved = localStorage.getItem('haebom_children');
+  return saved ? JSON.parse(saved) : DEFAULT_CHILDREN;
+}
+function saveChildren(list) {
+  localStorage.setItem('haebom_children', JSON.stringify(list));
+}
+
+/* ═══════════════════════════════════════════
+   APP STATE
+═══════════════════════════════════════════ */
+const S = {
+  diff: 'easy', child: null,
+  cartItems: [], hasMilk: false, hintUsed: 0, maxHints: 3,
+  startTime: null, talkSuccess: 0,
+  voiceEnabled: true, lowStim: false,
+  dialogueStep: 0, dialogueFlow: [],
+  recognition: null, recording: false, surpriseUsed: false,
+  editingChildId: null, editDiff: 'easy', editAvatar: '👦',
+};
+
+/* ═══════════════════════════════════════════
+   SCREEN NAV
+═══════════════════════════════════════════ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const inGame = ['screen-store','screen-dialogue','screen-payment'].includes(id);
+  document.getElementById('topbar').style.display = inGame ? 'flex' : 'none';
+  document.getElementById('goalbar').classList.toggle('show', inGame);
+}
+
+/* ═══════════════════════════════════════════
+   CHILD GRID RENDER
+═══════════════════════════════════════════ */
+const DIFF_LABEL = { easy:'🟢 EASY', normal:'🔵 NORMAL', hard:'🔴 HARD' };
+
+function renderChildGrid() {
+  const children = loadChildren();
+  const grid = document.getElementById('childGrid');
+  grid.innerHTML = '';
+  children.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'child-card';
+    div.dataset.id = c.id;
+    div.innerHTML = `
+      <div class="child-avatar">${c.avatar}</div>
+      <div class="child-name">${c.name}</div>
+      <div class="child-level">${c.stars}</div>
+      <div class="child-diff-badge">${DIFF_LABEL[c.diff] || '🟢 EASY'}</div>
+      <div class="child-edit-btn" title="수정" onclick="openEdit(event,${c.id})">✏️</div>
+    `;
+    div.addEventListener('click', () => selectChild(div, c));
+    grid.appendChild(div);
+  });
+}
+
+function goToChildSelect() {
+  renderChildGrid();
+  document.querySelectorAll('.child-card').forEach(c => c.classList.remove('selected'));
+  S.child = null;
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('startBtn').style.opacity = '.4';
+  showScreen('screen-child');
+}
+
+function selectChild(el, childObj) {
+  document.querySelectorAll('.child-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  S.child = childObj;
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('startBtn').style.opacity = '1';
+  speak(`${childObj.name}와 함께 시작해볼게요!`);
+}
+
+/* ═══════════════════════════════════════════
+   CHILD EDIT  (fix #2)
+═══════════════════════════════════════════ */
+function openEdit(evt, childId) {
+  evt.stopPropagation(); // don't also select the card
+  const children = loadChildren();
+  const c = children.find(x => x.id === childId);
+  if (!c) return;
+  S.editingChildId = childId;
+  S.editDiff   = c.diff   || 'easy';
+  S.editAvatar = c.avatar || '👦';
+  document.getElementById('editName').value = c.name;
+  // Avatar
+  document.querySelectorAll('.avatar-option').forEach(a => {
+    a.classList.toggle('selected', a.dataset.av === c.avatar);
+  });
+  // Diff
+  setEditDiff(c.diff || 'easy');
+  showScreen('screen-edit');
+}
+
+function selectEditAvatar(el, av) {
+  document.querySelectorAll('.avatar-option').forEach(a => a.classList.remove('selected'));
+  el.classList.add('selected');
+  S.editAvatar = av;
+}
+
+function setEditDiff(d) {
+  S.editDiff = d;
+  ['easy','normal','hard'].forEach(v => {
+    const b = document.getElementById('ed-'+v);
+    b.className = 'diff-btn' + (v===d ? ' active-'+v : '');
+  });
+}
+
+function saveChildEdit() {
+  const name = document.getElementById('editName').value.trim();
+  if (!name) { showToast('이름을 입력해주세요'); return; }
+  const children = loadChildren();
+  const idx = children.findIndex(x => x.id === S.editingChildId);
+  if (idx === -1) return;
+  children[idx].name   = name;
+  children[idx].avatar = S.editAvatar;
+  children[idx].diff   = S.editDiff;
+  saveChildren(children);
+  showToast(`${name} 정보가 저장됐어요 ✅`);
+  goToChildSelect();
+}
+
+/* ═══════════════════════════════════════════
+   DIFFICULTY SELECT  (fix #4)
+   Flow: child select → difficulty select → mission
+═══════════════════════════════════════════ */
+function goToDifficulty() {
+  if (!S.child) return;
+  // Show child's saved default diff pre-selected
+  const defaultDiff = S.child.diff || 'easy';
+  selectDiff(defaultDiff, /*noNav*/true);
+  document.getElementById('diffChildInfo').textContent = S.child.avatar;
+  document.getElementById('diffChildName').textContent = S.child.name;
+  showScreen('screen-difficulty');
+}
+
+function selectDiff(d, noNav) {
+  S.diff = d;
+  S.maxHints = d==='easy' ? 3 : d==='normal' ? 2 : 1;
+  ['easy','normal','hard'].forEach(v => {
+    document.getElementById('dc-'+v).className = 'diff-card' + (v===d ? ' sel-'+v : '');
+  });
+  if (!noNav) {
+    const icon = { easy:'🌱', normal:'🌿', hard:'🌳' };
+    document.getElementById('diffBadge').textContent = `${icon[d]} ${d.toUpperCase()}`;
+    showScreen('screen-mission');
+    setTimeout(speakMission, 500);
+  }
+}
+
+function speakMission() {
+  speak(`오늘의 미션! ${S.child?.name || ''}! 서울우유 1개를 카드로 계산해봐요!`);
+}
+
+/* ═══════════════════════════════════════════
+   STORE
+═══════════════════════════════════════════ */
+function goToStore() {
+  S.cartItems = []; S.hasMilk = false; S.hintUsed = 0;
+  S.startTime = Date.now(); S.talkSuccess = 0; S.surpriseUsed = false;
+  updateCart(); updateHintDots();
+  document.getElementById('counterStatus').textContent = '🔒 서울우유를 먼저 담아주세요';
+  document.getElementById('counterStatus').className = 'counter-status';
+  document.getElementById('milkDoor').classList.add('target-item');
+  document.getElementById('pathArrow').classList.remove('hide');
+  document.getElementById('floorText').textContent = '냉장 코너로 가보세요!';
+  showScreen('screen-store');
+  speak('편의점에 들어왔어요! 냉장 코너에서 서울우유를 찾아보세요!');
+  if (S.diff==='easy') setTimeout(() => { if (!S.hasMilk) showToast('💡 냉장 코너를 찾아보세요!'); }, 8000);
+}
+
+function pickOther(name, emoji) {
+  showToast(`${emoji} ${name}은 이번 미션이 아니에요! 서울우유를 찾아봐요 🥛`);
+  speak('서울우유를 찾아야 해요. 냉장 코너를 봐봐요!');
+}
+
+function pickMilk() {
+  if (S.hasMilk) { showToast('이미 담겼어요! 😊'); return; }
+  S.hasMilk = true;
+  S.cartItems.push({ name:'서울우유', emoji:'🥛', price:2500 });
+  updateCart();
+  document.getElementById('milkDoor').classList.remove('target-item');
+  document.getElementById('pathArrow').classList.add('hide');
+  document.getElementById('floorText').textContent = '잘했어요! 이제 계산대로 가요 →';
+  document.getElementById('counterStatus').textContent = '✅ 계산대로 이동해주세요!';
+  document.getElementById('counterStatus').className = 'counter-status ready';
+  showToast('🥛 서울우유를 담았어요! 계산대로 가요!');
+  speak('서울우유를 담았어요! 잘했어요! 이제 계산대로 이동해요!');
+}
+
+function updateCart() {
+  const items = document.getElementById('cartItems');
+  const badge = document.getElementById('cartBadge');
+  if (!S.cartItems.length) {
+    items.innerHTML = '<span class="cart-empty">아직 비어있어요</span>';
+    badge.style.display = 'none';
+  } else {
+    items.textContent = S.cartItems.map(i=>`${i.emoji} ${i.name}`).join('  ·  ');
+    badge.textContent = S.cartItems.length;
+    badge.style.display = 'inline-flex';
+  }
+}
+
+function goToCounter() {
+  if (!S.hasMilk) {
+    showToast('서울우유를 먼저 담아주세요! 🥛');
+    speak('먼저 서울우유를 냉장 코너에서 가져와야 해요!');
+    return;
+  }
+  if (!S.surpriseUsed && S.diff !== 'easy' && Math.random() < 0.45) triggerSurprise();
+  else startDialogue();
+}
+
+/* ═══════════════════════════════════════════
+   HINTS
+═══════════════════════════════════════════ */
+const HINTS = [
+  { title:'힌트 1', desc:'냉장 코너에 서울우유가 있어요! ❄️ 아래쪽 냉장고를 봐봐요!' },
+  { title:'힌트 2', desc:'반짝이는 서울우유를 클릭하세요! 🥛 냉장 코너 첫 번째 칸이에요!' },
+  { title:'힌트 3', desc:'서울우유를 지금 바로 눌러볼까요? ✨ 냉장고 제일 앞쪽이에요!' },
+];
+function useHint() {
+  if (S.hasMilk) { showToast('이미 잘 하고 있어요! 😊'); return; }
+  if (S.hintUsed >= S.maxHints) {
+    showToast('힌트를 모두 사용했어요!');
+    if (S.diff==='easy') { showToast('자동으로 도와드릴게요!'); speak('서울우유가 여기 있어요! 눌러볼까요?'); }
+    return;
+  }
+  const h = HINTS[Math.min(S.hintUsed, HINTS.length-1)];
+  S.hintUsed++;
+  updateHintDots();
+  document.getElementById('hintTitle').textContent = h.title;
+  document.getElementById('hintDesc').textContent  = h.desc;
+  openModal('hintModal');
+  speak(h.desc);
+}
+function updateHintDots() {
+  const c = document.getElementById('hintDots');
+  c.innerHTML = '';
+  for (let i=0; i<S.maxHints; i++) {
+    const d = document.createElement('div');
+    d.className = 'hint-dot' + (i<S.hintUsed?' used':'');
+    c.appendChild(d);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   SURPRISE
+═══════════════════════════════════════════ */
+const SURPRISES = [
+  { icon:'🛍️', title:'봉투 필요하세요?', desc:'"봉투 필요하세요?"',
+    choices:[{ text:'네, 주세요', cb:()=>{closeModal('surpriseModal');startDialogue();} },
+             { text:'괜찮아요',   cb:()=>{closeModal('surpriseModal');startDialogue();} }] },
+  { icon:'⭐', title:'행사 상품이에요!', desc:'"오늘 서울우유 1+1 행사예요! 하나 더 가져오시겠어요?"',
+    choices:[{ text:'하나 더요!', cb:()=>{showToast('행사 상품 추가!');closeModal('surpriseModal');startDialogue();} },
+             { text:'괜찮아요',  cb:()=>{closeModal('surpriseModal');startDialogue();} }] },
+];
+function triggerSurprise() {
+  S.surpriseUsed = true;
+  const s = SURPRISES[Math.floor(Math.random()*SURPRISES.length)];
+  document.getElementById('surpriseIcon').textContent  = s.icon;
+  document.getElementById('surpriseTitle').textContent = s.title;
+  document.getElementById('surpriseDesc').textContent  = s.desc;
+  const ac = document.getElementById('surpriseActions');
+  ac.innerHTML = '';
+  s.choices.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'btn btn-secondary btn-full'; b.textContent = c.text; b.onclick = c.cb;
+    ac.appendChild(b);
+  });
+  openModal('surpriseModal');
+  speak(s.desc);
+}
+
+/* ═══════════════════════════════════════════
+   DIALOGUE
+═══════════════════════════════════════════ */
+const FLOWS = {
+  easy:[
+    { clerk:'안녕하세요! 어서오세요 😊', choices:[{text:'안녕하세요!',ok:true},{text:'(묵묵히)',ok:false}] },
+    { clerk:'서울우유 맞으시죠? 2,500원이에요 🥛', choices:[{text:'네, 맞아요!',ok:true},{text:'카드로 할게요',ok:true}] },
+    { clerk:'카드 결제 도와드릴게요! 카드 대주세요 💳', choices:[{text:'여기요!',ok:true}], next:'payment' },
+  ],
+  normal:[
+    { clerk:'안녕하세요! 무엇을 도와드릴까요?', choices:[{text:'계산해주세요',ok:true},{text:'안녕하세요!',ok:true},{text:'잠깐만요',ok:false}] },
+    { clerk:'서울우유 1개, 2,500원이에요. 어떻게 결제하실 건가요?', choices:[{text:'카드로 할게요',ok:true},{text:'현금으로요',ok:false}] },
+    { clerk:'네! 카드 단말기에 대주세요 😊', choices:[{text:'알겠어요!',ok:true}], next:'payment' },
+  ],
+  hard:[
+    { clerk:'어서오세요. 계산해드릴까요?', voice:true },
+    { clerk:'2,500원입니다. 카드로 하시겠어요?', choices:[{text:'네',ok:true},{text:'아니요',ok:false}] },
+    { clerk:'카드 단말기에 카드를 대주세요.', choices:[{text:'여기요!',ok:true}], next:'payment' },
+  ],
+};
+function startDialogue() {
+  S.dialogueStep = 0;
+  S.dialogueFlow = FLOWS[S.diff] || FLOWS.easy;
+  showScreen('screen-dialogue');
+  renderStep();
+}
+function renderStep() {
+  const step = S.dialogueFlow[S.dialogueStep];
+  if (!step) return;
+  document.getElementById('situationBadge').style.display = 'none';
+  document.getElementById('clerkText').textContent = step.clerk;
+  speak(step.clerk);
+  const grid = document.getElementById('choiceGrid');
+  const vs   = document.getElementById('voiceSection');
+  grid.innerHTML = '';
+  if (step.voice && S.diff==='hard') {
+    vs.style.display='flex'; grid.parentElement.style.display='none';
+  } else {
+    vs.style.display='none'; grid.parentElement.style.display='flex';
+    (step.choices||[]).forEach(c => {
+      const b = document.createElement('button');
+      b.className='choice-btn'; b.textContent=c.text; b.onclick=()=>handleChoice(c);
+      grid.appendChild(b);
+    });
+  }
+}
+function handleChoice(c) {
+  if (c.ok) {
+    S.talkSuccess++;
+    showToast('잘 대답했어요! 👏'); speak('잘했어요!');
+    nextStep();
+  } else {
+    showToast('다시 해볼까요? 😊'); speak('다시 한번 해볼까요?');
+  }
+}
+function nextStep() {
+  S.dialogueStep++;
+  if (S.dialogueStep >= S.dialogueFlow.length) { goToPayment(); return; }
+  const step = S.dialogueFlow[S.dialogueStep];
+  if (step?.next==='payment') { setTimeout(()=>{renderStep(); setTimeout(goToPayment,1400);},700); }
+  else setTimeout(renderStep, 600);
+}
+function speakClerk() { const s=S.dialogueFlow[S.dialogueStep]; if(s) speak(s.clerk); }
+
+/* ═══════════════════════════════════════════
+   STT
+═══════════════════════════════════════════ */
+function toggleVoiceInput() {
+  if (!('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
+    showToast('Chrome에서 음성 인식을 사용할 수 있어요'); fallbackVoice(); return;
+  }
+  if (S.recording) { S.recognition?.stop(); return; }
+  const SR = window.SpeechRecognition||window.webkitSpeechRecognition;
+  const rec=new SR(); rec.lang='ko-KR'; rec.interimResults=false; rec.maxAlternatives=1;
+  S.recognition=rec; S.recording=true;
+  document.getElementById('voiceRecBtn').classList.add('recording');
+  document.getElementById('voiceResult').textContent='듣고 있어요...';
+  rec.start();
+  rec.onresult=(e)=>{
+    const txt=e.results[0][0].transcript;
+    document.getElementById('voiceResult').textContent=`"${txt}"`;
+    S.recording=false; document.getElementById('voiceRecBtn').classList.remove('recording');
+    S.talkSuccess++; showToast('잘 말했어요! 👏'); speak('잘했어요!');
+    setTimeout(nextStep, 800);
+  };
+  rec.onerror=()=>{
+    S.recording=false; document.getElementById('voiceRecBtn').classList.remove('recording');
+    document.getElementById('voiceResult').textContent='잘 안 들렸어요. 다시 해볼까요?';
+    speak('다시 한번 말해봐요!');
+  };
+  rec.onend=()=>{ S.recording=false; document.getElementById('voiceRecBtn').classList.remove('recording'); };
+}
+function fallbackVoice() {
+  document.getElementById('voiceSection').style.display='none';
+  document.getElementById('choiceGrid').parentElement.style.display='flex';
+  const g=document.getElementById('choiceGrid'); g.innerHTML='';
+  [{text:'네, 계산해주세요',ok:true},{text:'카드로 할게요',ok:true}].forEach(c=>{
+    const b=document.createElement('button'); b.className='choice-btn'; b.textContent=c.text; b.onclick=()=>handleChoice(c);
+    g.appendChild(b);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   PAYMENT
+═══════════════════════════════════════════ */
+function goToPayment() {
+  showScreen('screen-payment');
+  document.getElementById('payBtn').textContent='💳 카드 대기';
+  document.getElementById('payBtn').disabled=false;
+  document.getElementById('terminalText').textContent='카드를 단말기에 대주세요';
+  speak('카드를 단말기에 대주세요!');
+}
+function processPayment() {
+  const btn=document.getElementById('payBtn');
+  btn.disabled=true; btn.textContent='처리 중...';
+  document.getElementById('cardVisual').classList.add('tapping');
+  speak('카드 결제 중이에요!');
+  const steps=[{dot:'▶ ○ ○',text:'카드 인식 중...'},{dot:'● ▶ ○',text:'결제 처리 중...'},{dot:'● ● ▶',text:'승인 완료!'}];
+  let i=0;
+  const iv=setInterval(()=>{
+    if(i<steps.length){ document.getElementById('terminalDots').textContent=steps[i].dot; document.getElementById('terminalText').textContent=steps[i].text; i++; }
+    else { clearInterval(iv); document.getElementById('cardVisual').classList.remove('tapping'); setTimeout(showResult,600); }
+  },700);
+}
+
+/* ═══════════════════════════════════════════
+   RESULT
+═══════════════════════════════════════════ */
+function showResult() {
+  const elapsed=Math.round((Date.now()-S.startTime)/1000);
+  const mm=Math.floor(elapsed/60).toString().padStart(2,'0');
+  const ss=(elapsed%60).toString().padStart(2,'0');
+  document.getElementById('statTime').textContent=`${mm}:${ss}`;
+  document.getElementById('statHints').textContent=`${S.hintUsed}회`;
+  document.getElementById('statTalk').textContent=`${S.talkSuccess}회`;
+  const hist=JSON.parse(localStorage.getItem('haebom_history')||'[]');
+  hist.push({child:S.child?.name,diff:S.diff,time:elapsed,hints:S.hintUsed,talk:S.talkSuccess,date:new Date().toLocaleDateString()});
+  localStorage.setItem('haebom_history',JSON.stringify(hist.slice(-20)));
+  showScreen('screen-result');
+  setTimeout(()=>{ triggerConfetti(); speak('정말 잘했어요! 혼자 계산했어요! 대단해요!'); },300);
+}
+function restartMission() { showScreen('screen-mission'); speak('다시 해봐요! 할 수 있어요!'); }
+
+/* ═══════════════════════════════════════════
+   CONFETTI
+═══════════════════════════════════════════ */
+function triggerConfetti() {
+  const wrap=document.getElementById('confettiWrap');
+  wrap.innerHTML='';
+  const colors=['#2ECC8C','#FFB830','#5BB8F5','#FF7B7B','#A78BFA','#FFD93D'];
+  for(let i=0;i<60;i++){
+    const p=document.createElement('div');
+    p.className='confetti-piece';
+    p.style.left=Math.random()*100+'%';
+    p.style.background=colors[Math.floor(Math.random()*colors.length)];
+    p.style.animationDelay=Math.random()*1.5+'s';
+    p.style.animationDuration=(1.5+Math.random())+'s';
+    p.style.transform=`rotate(${Math.random()*360}deg)`;
+    wrap.appendChild(p);
+  }
+  setTimeout(()=>wrap.innerHTML='',3500);
+}
+
+/* ═══════════════════════════════════════════
+   TTS
+═══════════════════════════════════════════ */
+function speak(text) {
+  if (!S.voiceEnabled) return;
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='ko-KR'; u.rate=S.diff==='hard'?1.0:0.85; u.pitch=1.05;
+  const v=window.speechSynthesis.getVoices().find(v=>v.lang.startsWith('ko'));
+  if(v) u.voice=v;
+  window.speechSynthesis.speak(u);
+}
+function speakGoal(){ speak('오늘의 미션! 서울우유 1개를 카드로 계산해요!'); }
+
+/* ═══════════════════════════════════════════
+   TOGGLES  (fix #3: clear button labels)
+═══════════════════════════════════════════ */
+function toggleVoice() {
+  S.voiceEnabled=!S.voiceEnabled;
+  const btn=document.getElementById('voiceBtn2');
+  if(S.voiceEnabled){ btn.className='voice-toggle-btn on'; btn.textContent='🔊 음성 ON'; }
+  else              { btn.className='voice-toggle-btn off'; btn.textContent='🔇 음성 OFF'; window.speechSynthesis?.cancel(); }
+  showToast(S.voiceEnabled?'🔊 음성 안내 켜짐':'🔇 음성 안내 꺼짐');
+}
+function toggleLowStim() {
+  S.lowStim=!S.lowStim;
+  const btn=document.getElementById('lowstimBtn');
+  btn.className='lowstim-btn'+(S.lowStim?' on':'');
+  btn.textContent=S.lowStim?'🌿 저자극 ON':'🌿 저자극 OFF';
+  document.body.classList.toggle('low-stim',S.lowStim);
+  showToast(S.lowStim?'저자극 모드 켜짐':'저자극 모드 꺼짐');
+}
+
+/* ═══════════════════════════════════════════
+   MODAL HELPERS
+═══════════════════════════════════════════ */
+function openModal(id)  { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  if('speechSynthesis' in window){
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+  }
+  renderChildGrid();
+  updateHintDots();
+  setTimeout(()=>speak('해봄에 오신 것을 환영해요!'),800);
+});
+</script>
+</body>
+</html>
